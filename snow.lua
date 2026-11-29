@@ -13,6 +13,18 @@ local snowdata = {
 	["mcl_weather:snow8"] = "default:snowblock"
 }
 
+local snowdataback = {
+	["default:snow"] = "air",
+	["mcl_weather:snow2"] = "default:snow",
+	["mcl_weather:snow3"] = "mcl_weather:snow2",
+	["mcl_weather:snow4"] = "mcl_weather:snow3",
+	["mcl_weather:snow5"] = "mcl_weather:snow4",
+	["mcl_weather:snow6"] = "mcl_weather:snow5",
+	["mcl_weather:snow7"] = "mcl_weather:snow6",
+	["mcl_weather:snow8"] = "mcl_weather:snow7",
+	["default:snowblock"] = "mcl_weather:snow8"
+}
+
 local function get_snow_nodebox_collisionbox(layer)
 	local height = layer/8 - 0.5
 	local walkheight = (height + 0.5)/2 - 0.5
@@ -154,6 +166,17 @@ function mcl_weather.snow.add_player(player)
 	end
 end
 
+function mcl_weather.register_heater(nodename)
+	local node = core.registered_nodes[nodename]
+	if node then
+		local groups = node.groups and table.copy(node.groups) or {}
+		groups.heater = 1
+		core.override_item(nodename, {
+			groups = groups
+		})
+	end
+end
+
 if mcl_weather.allow_abm then
 	core.register_abm({
 		label = "Snow piles up",
@@ -181,4 +204,101 @@ if mcl_weather.allow_abm then
 			end
 		end
 	})
+
+	local meltable_nodes = {}
+	for node_name, _ in pairs(snowdataback) do
+		table.insert(meltable_nodes, node_name)
+	end
+
+	core.register_abm({
+		label = "Snow melts",
+		nodenames = {"group:heater"},
+		interval = 100,
+		chance = 4,
+		action = function(pos, node)
+			local pos1 = vector.subtract(pos, 4)
+			local pos2 = vector.add(pos, 4)
+
+			local snow_positions = core.find_nodes_in_area_under_air(pos1, pos2, meltable_nodes)
+
+			for _, snow_pos in ipairs(snow_positions) do
+				local target_node = core.get_node(snow_pos)
+				local melted_node = snowdataback[target_node.name]
+				if melted_node then
+					core.set_node(snow_pos, {name = melted_node})
+				end
+			end
+		end
+	})
+
+	core.register_on_mods_loaded(function()
+		local nodes = {
+			"default:lava_source",
+			"default:lava_flowing",
+			"default:torch",
+			"default:torch_wall",
+			"default:torch_ceiling",
+			"default:furnace_active",
+			"default:meselamp",
+			"fire:basic_flame",
+			"fire:permanent_flame",
+
+			"xdecor:candle",
+			"xdecor:lantern",
+			"xdecor:iron_lightbox",
+			"xdecor:wooden_lightbox",
+			"xdecor:wooden2_lightbox",
+
+			"homedecor:torch_wall",
+			"homedecor:lantern",
+			"homedecor:lantern_wall",
+			"homedecor:lantern_ceiling",
+			"homedecor:candle",
+			"homedecor:candle_thin",
+			"homedecor:candlestick_brass",
+			"homedecor:candlestick_wrought_iron",
+			"homedecor:wall_sconce",
+			"homedecor:fireplace",
+			"fake_fire:fake_fire",
+			"fake_fire:fancy_fire",
+
+			"darkage:lamp",
+			"darkage:torch",
+			"castle_lighting:chandelier",
+			"castle_lighting:chandelier_chain",
+			"castle_lighting:wall_torch",
+			"castle_lighting:brazier",
+			"castle_lighting:brazier_lit",
+
+			"morelights:bulb",
+			"morelights:lantern",
+			"morelights:lamp",
+			"morelights_vintage:lantern_f",
+			"morelights_vintage:lantern_c",
+			"morelights_vintage:lantern_w",
+
+			"ethereal:fire_flower",
+			"ethereal:glostone",
+
+			"technic:lv_furnace_active",
+			"technic:mv_furnace_active",
+			"technic:hv_furnace_active",
+			"technic:alloy_furnace_active",
+			"technic:mv_alloy_furnace_active",
+
+			"mesecons_torch:mesecon_torch_on",
+			"mesecons_lightstone:lightstone_red_on",
+			"mesecons_lightstone:lightstone_green_on",
+			"mesecons_lightstone:lightstone_blue_on",
+			"mesecons_lightstone:lightstone_yellow_on",
+			"mesecons_lightstone:lightstone_white_on",
+			"mesecons_lightstone:lightstone_darkgray_on",
+
+			"farming:jackolantern_on"
+		}
+
+		for _, node in ipairs(nodes) do
+			mcl_weather.register_heater(node)
+		end
+	end)
 end
